@@ -13,3 +13,8 @@ canvas game, no assets, no network: serve `game/` and open `index.html`.
 - AI opponent plays its hand, respects Guard, trades favourably and
   races face when ahead. Fatigue when decks run out. Win/loss screens,
   particles, floating damage, WebAudio effects, all art original canvas.
+
+v3: 28-card pool with 4 spells (Ember Barrage, Lantern Blessing, Ashen
+Edict, Second Dawn), Kindle suit-chain bonus (+1/+1 when playing the
+same suit consecutively), three difficulties (Ember/Ash/Inferno),
+battle log, 5-card opening hand and a shuffled full-pool deck.
