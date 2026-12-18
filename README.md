@@ -18,3 +18,7 @@ v3: 28-card pool with 4 spells (Ember Barrage, Lantern Blessing, Ashen
 Edict, Second Dawn), Kindle suit-chain bonus (+1/+1 when playing the
 same suit consecutively), three difficulties (Ember/Ash/Inferno),
 battle log, 5-card opening hand and a shuffled full-pool deck.
+
+v4: legal-target highlighting (pulsing red on attackable Guards/Warden),
+hover card preview, smarter Warden AI (lethal detection, value trades,
+pre-combat Ember Bolt sniping), session win/loss record, M to mute.

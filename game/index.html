@@ -20,7 +20,7 @@ const POOL=[
 ['Mist Assassin',4,5,4,0,'rogue','Swift, ping 1 on play',210],['Hearth Matron',4,3,6,1,'priest','Heal hero 4',340],
 ['Ember Barrage',3,0,0,1,'spell','Spell: 2 dmg to all foes',12],['Lantern Blessing',2,0,0,2,'spell','Spell: heal 5, draw',48],
 ['Ashen Edict',4,0,0,0,'spell','Spell: destroy weakest foe',280],['Second Dawn',5,0,0,1,'spell','Spell: draw 3, heal 3',38]];
-let uid=1,heroPowerUsed=false,difficulty=1,lastSuit=-1,logLines=[];const DIFF=[['Ember',26,0],['Ash',30,0],['Inferno',34,1]];function log(t){logLines.unshift(t);logLines=logLines.slice(0,3)}
+let uid=1,heroPowerUsed=false,difficulty=1,lastSuit=-1,logLines=[],muted=false,wins=0,losses=0;const DIFF=[['Ember',26,0],['Ash',30,0],['Inferno',34,1]];function log(t){logLines.unshift(t);logLines=logLines.slice(0,3)}
 function makeCard(i){const p=POOL[i%POOL.length];return{id:uid++,name:p[0],cost:p[1],atk:p[2],hp:p[3],maxhp:p[3],suit:p[4],kind:p[5],text:p[6],hue:p[7],ready:false,guard:/Guard/.test(p[6]),swift:/Swift/.test(p[6])}}
 function deck(){let idx=POOL.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}let cheap=POOL.map((c,i)=>c[1]<=2?i:-1).filter(i=>i>=0);for(let i=cheap.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[cheap[i],cheap[j]]=[cheap[j],cheap[i]]}return idx.concat(cheap.slice(0,6)).map(i=>makeCard(i))}
 let P,E;
@@ -28,7 +28,7 @@ function newGame(){P={hp:30,deck:deck(),hand:[],board:[],fatigue:0};E={hp:DIFF[d
 function draw(s){if(!s.deck.length){s.fatigue++;s.hp-=s.fatigue;return}if(s.hand.length<8)s.hand.push(s.deck.pop())}
 function burst(px,py,col,n){for(let i=0;i<n;i++)particles.push({x:px,y:py,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5-1,l:40+Math.random()*30,col,r:1+Math.random()*3})}
 function floater(px,py,t,col){floaters.push({x:px,y:py,t,col,l:70})}
-let AC;function beep(f,d=.12,type='sine',g=.05){try{AC=AC||new(window.AudioContext||webkitAudioContext)();let o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+let AC;function beep(f,d=.12,type='sine',g=.05){if(muted)return;try{AC=AC||new(window.AudioContext||webkitAudioContext)();let o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 function rr(a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r)}
 function bg(){let g=x.createRadialGradient(640,380,80,640,400,760);g.addColorStop(0,'#4a3421');g.addColorStop(.55,'#2b1d12');g.addColorStop(1,'#120c07');x.fillStyle=g;x.fillRect(0,0,W,H);
  // planks
@@ -82,12 +82,12 @@ function hero(s,px,py,name,col){x.fillStyle='rgba(0,0,0,.45)';rr(px-86,py-34,172
  x.fillStyle='#d9c08d';x.font='15px Georgia';x.fillText('deck '+s.deck.length,px,py+52)}
 function layoutHand(n){let w=128,h=178,gap=Math.min(138,760/Math.max(n,1));let total=gap*(n-1)+w;return{start:640-total/2,gap,w,h}}
 function drawPlay(){bg();
- hero(E,640,58,'Warden of Ash','#e07a5f');hero(P,111,640,'You','#7ee787');
+ if(sel>=0&&!E.board.some(u=>u.guard)){x.strokeStyle='rgba(255,80,60,'+(0.6+0.4*Math.sin(anim/6))+')';x.lineWidth=5;rr(549,19,182,78,18);x.stroke()}hero(E,640,58,'Warden of Ash','#e07a5f');hero(P,111,640,'You','#7ee787');
  // enemy hand backs
  E.hand.forEach((c,i)=>cardBack(196+i*52,14,46,64));x.fillStyle='#d9c08d';x.font='15px Georgia';x.textAlign='center';x.fillText('Warden hand',250,96);
  // boards
  const bw=132,bh=172;
- E.board.forEach((c,i)=>{let px=640-(E.board.length-1)*76+i*152-bw/2;card(c,px,150,bw,bh,{})});
+ E.board.forEach((c,i)=>{let px=640-(E.board.length-1)*76+i*152-bw/2;let legal=sel>=0&&(!E.board.some(u=>u.guard)||c.guard);if(legal){x.strokeStyle='rgba(255,80,60,'+(0.6+0.4*Math.sin(anim/6))+')';x.lineWidth=5;rr(px-5,145,bw+10,bh+10,16);x.stroke()}card(c,px,150,bw,bh,{})});
  P.board.forEach((c,i)=>{let px=640-(P.board.length-1)*76+i*152-bw/2;card(c,px,408,bw,bh,{ready:c.ready,sel:sel===i})});
  if(!E.board.length){x.fillStyle='rgba(255,240,200,.35)';x.font='italic 18px Georgia';x.textAlign='center';x.fillText('— empty field —',640,245)}
  if(!P.board.length){x.fillStyle='rgba(255,240,200,.35)';x.font='italic 18px Georgia';x.textAlign='center';x.fillText('play a creature from your hand',640,500)}
@@ -112,6 +112,8 @@ function drawPlay(){bg();
  x.fillStyle='#ffd27a';x.font='bold 14px Georgia';x.textAlign='left';x.fillText('⚔ BATTLE LOG',40,258);
  x.fillStyle='rgba(243,229,195,.9)';x.font='13px Georgia';logLines.forEach((t,i)=>x.fillText(t,40,276+i*16,186));
  x.fillStyle='rgba(255,240,200,.65)';x.font='italic 13px Georgia';x.fillText('Kindle: chain same suit +1/+1',40,276+3*16);
+ // hover preview
+ {let L2=layoutHand(P.hand.length);for(let i=P.hand.length-1;i>=0;i--){let px=L2.start+i*L2.gap;if(mouse.x>px&&mouse.x<px+L2.w&&mouse.y>590){card(P.hand[i],36,470,150,210,{});break}}}
  // message
 
  x.fillStyle='rgba(0,0,0,.55)';rr(300,348,680,36,10);x.fill();x.fillStyle='#ffe9b8';x.font='17px Georgia';x.textAlign='center';x.fillText(msg,640,371);
@@ -125,18 +127,18 @@ function drawTitle(){bg();
  x.fillStyle=hov?'#c0392b':'#8e2f23';rr(520,672,240,64,16);x.fill();x.strokeStyle='#ffd27a';x.lineWidth=3;rr(520,672,240,64,16);x.stroke();
  x.fillStyle='#fff';x.font='bold 27px Georgia';x.fillText('▶  DUEL',640,714);
  DIFF.forEach((d,i)=>{let bx=440+i*140;let hov2=mouse.x>bx&&mouse.x<bx+120&&mouse.y>628&&mouse.y<664;x.fillStyle=difficulty===i?'#c9a227':(hov2?'#5a4632':'#3a2c1c');rr(bx,628,120,36,10);x.fill();x.strokeStyle='#ffd27a';rr(bx,628,120,36,10);x.stroke();x.fillStyle=difficulty===i?'#241a0c':'#f3e5c3';x.font='bold 17px Georgia';x.fillText(d[0]+' '+d[1]+'♥',bx+60,651)});
- x.fillStyle='rgba(255,240,200,.75)';x.font='17px Georgia';x.fillText('Play creatures with mana · click a ready (green) creature, then a target · Guard must be attacked first · reduce the Warden to 0 ♥',640,772)}
+ x.fillStyle='rgba(255,240,200,.75)';x.font='17px Georgia';x.fillText('Play creatures with mana · click a ready (green) creature, then a target · Guard must be attacked first · reduce the Warden to 0 ♥ · keys 1-8 play · Space end turn · M mute',640,772)}
 function drawEnd(win){bg();x.textAlign='center';
  x.font='110px Georgia';x.fillText(win?'🏮':'🌑',640,300);
  x.fillStyle=win?'#ffd94d':'#e07a5f';x.font='bold 84px Georgia';x.shadowColor=win?'#ff8c2e':'#000';x.shadowBlur=26;x.fillText(win?'VICTORY':'DEFEAT',640,430);x.shadowBlur=0;
  x.fillStyle='#f3e5c3';x.font='italic 26px Georgia';x.fillText(win?'The lanterns of Emberfall burn bright again.':'The ash takes another lantern…',640,486);
- x.font='21px Georgia';x.fillText(`Turns: ${turn}    Your ♥ ${Math.max(P.hp,0)}    Warden ♥ ${Math.max(E.hp,0)}`,640,536);
+ x.font='21px Georgia';x.fillText(`Session ${wins}W – ${losses}L    Turns: ${turn}    Your ♥ ${Math.max(P.hp,0)}    Warden ♥ ${Math.max(E.hp,0)}`,640,536);
  let hov=mouse.x>520&&mouse.x<760&&mouse.y>600&&mouse.y<664;
  x.fillStyle=hov?'#c0392b':'#8e2f23';rr(520,600,240,64,16);x.fill();x.strokeStyle='#ffd27a';x.lineWidth=3;rr(520,600,240,64,16);x.stroke();
  x.fillStyle='#fff';x.font='bold 25px Georgia';x.fillText('↻  DUEL AGAIN',640,641)}
 function cleanup(){P.board=P.board.filter(c=>c.hp>0);E.board=E.board.filter(c=>c.hp>0);
- if(E.hp<=0&&screen=='play'){screen='win';beep(660,.3);setTimeout(()=>beep(880,.4),160);burst(640,300,'#ffd94d',90)}
- if(P.hp<=0&&screen=='play'){screen='loss';beep(180,.5,'sawtooth',.04)}}
+ if(E.hp<=0&&screen=='play'){screen='win';wins++;beep(660,.3);setTimeout(()=>beep(880,.4),160);burst(640,300,'#ffd94d',90)}
+ if(P.hp<=0&&screen=='play'){screen='loss';losses++;beep(180,.5,'sawtooth',.04)}}
 function castSpell(s,foe,c){let t=c.text;
  if(/Barrage/.test(c.name)){foe.board.forEach(u=>u.hp-=2);foe.hp-=1}
  else if(/Blessing/.test(c.name)){s.hp=Math.min(30,s.hp+5);draw(s)}
@@ -163,14 +165,16 @@ function enemyTurn(){msg='The Warden of Ash acts…';
  E.hand.sort((a,b)=>b.cost-a.cost);
  for(let i=0;i<E.hand.length&&E.board.length<5;){let c=E.hand[i];if(c.cost<=em){em-=c.cost;E.hand.splice(i,1);if(c.kind=='spell'){castSpell(E,P,c);log('Warden casts '+c.name)}else{c.ready=c.swift;E.board.push(c);onPlay(E,P,c);log('Warden plays '+c.name)}}else i++}
  cleanup();if(screen!='play')return;
+ // hero power: snipe a 1-hp creature, else chip face if close
+ if(turn>=2){let t=P.board.find(c=>c.hp<=1&&c.atk>=2);if(t){t.hp-=1;floater(640,470,'✦ -1','#d9b8ff');log('Warden bolt → '+t.name);cleanup();if(screen!='play')return}}
+ let lethal=E.board.filter(a=>a.ready).reduce((n,a)=>n+a.atk,0)>=P.hp&&!P.board.some(c=>c.guard);
  // attacks: guards first, else hero unless favorable trade
  for(const a of[...E.board]){if(!a.ready||a.hp<=0)continue;a.ready=false;
    let guards=P.board.filter(c=>c.guard);
-   let t=guards[0]||P.board.find(c=>c.atk>=4&&a.atk>=c.hp);
+   let t=guards[0]||(lethal?null:(P.board.filter(c=>a.atk>=c.hp&&c.atk>=3).sort((u,v)=>v.atk-u.atk)[0]||P.board.find(c=>c.atk>=5&&a.hp>c.atk)));
    if(t){t.hp-=a.atk;a.hp-=t.atk;floater(640,470,'-'+a.atk,'#ff6b5e')}
    else{P.hp-=a.atk;floater(640,720,'-'+a.atk+' ♥','#ff6b5e')}
    cleanup();if(screen!='play')return}
- if(E.hp>0&&P.board.length&&turn>=2){let t=P.board.reduce((a,c)=>c.hp<a.hp?c:a);if(t.hp<=1){t.hp-=1;floater(640,470,'✦ -1','#d9b8ff');cleanup();if(screen!='play')return}}
  turn++;heroPowerUsed=false;maxMana=Math.min(10,turn);mana=maxMana;draw(P);draw(E);
  P.board.forEach(c=>c.ready=true);E.board.forEach(c=>c.ready=true);
  msg='Turn '+turn+' — your move.';beep(440,.12);cleanup()}
@@ -189,7 +193,7 @@ cv.addEventListener('click',()=>{let mx=mouse.x,my=mouse.y;
  if(sel>=0){for(let i=0;i<E.board.length;i++){let px=640-(E.board.length-1)*76+i*152-bw/2;if(mx>px&&mx<px+bw&&my>150&&my<322){attack(sel,i);return}}
   if(my<110&&mx>450&&mx<830){attack(sel,-1);return}}});
 addEventListener('keydown',e=>{if(e.key==' '||e.key=='Enter'){if(screen=='title'||screen=='win'||screen=='loss')newGame();else if(screen=='play'){sel=-1;enemyTurn()}}
- if(screen=='play'&&e.key>='1'&&e.key<='8')playCard(+e.key-1)});
+ if(screen=='play'&&e.key>='1'&&e.key<='8')playCard(+e.key-1);if(e.key=='m'||e.key=='M'){muted=!muted;msg=muted?'Sound off (M)':'Sound on (M)'}});
 // screenshot staging
 const shot=new URLSearchParams(location.hash.slice(1)).get('shot');
 if(shot){newGame();
