@@ -16,11 +16,11 @@ const POOL=[
 ['Sun Paladin',5,5,6,1,'knight','Guard, heal 2',42],['Night Stalker',4,6,3,0,'rogue','Swift',250],
 ['Ember Sprite',1,1,1,1,'spirit','Ping 1 on play',15],['Oak Elder',5,3,9,3,'golem','Guard',110],
 ['Tide Caller',3,3,4,2,'priest','Heal hero 2',195],['Crimson Duelist',3,4,3,1,'rogue','',350]];
-let uid=1;
+let uid=1,heroPowerUsed=false;
 function makeCard(i){const p=POOL[i%POOL.length];return{id:uid++,name:p[0],cost:p[1],atk:p[2],hp:p[3],maxhp:p[3],suit:p[4],kind:p[5],text:p[6],hue:p[7],ready:false,guard:/Guard/.test(p[6]),swift:/Swift/.test(p[6])}}
 function deck(){let d=[];for(let i=0;i<24;i++)d.push(makeCard((i*7+3)%POOL.length));for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
 let P,E;
-function newGame(){P={hp:30,deck:deck(),hand:[],board:[],fatigue:0};E={hp:30,deck:deck(),hand:[],board:[],fatigue:0};for(let i=0;i<4;i++){draw(P);draw(E)}turn=1;mana=maxMana=1;sel=-1;screen='play';msg='Your turn — play cards, then click a ready creature to attack.';burst(640,400,'#ffb347',30)}
+function newGame(){P={hp:30,deck:deck(),hand:[],board:[],fatigue:0};E={hp:30,deck:deck(),hand:[],board:[],fatigue:0};for(let i=0;i<4;i++){draw(P);draw(E)}turn=1;mana=maxMana=1;heroPowerUsed=false;sel=-1;screen='play';msg='Your turn — play cards, then click a ready creature to attack.';burst(640,400,'#ffb347',30)}
 function draw(s){if(!s.deck.length){s.fatigue++;s.hp-=s.fatigue;return}if(s.hand.length<8)s.hand.push(s.deck.pop())}
 function burst(px,py,col,n){for(let i=0;i<n;i++)particles.push({x:px,y:py,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5-1,l:40+Math.random()*30,col,r:1+Math.random()*3})}
 function floater(px,py,t,col){floaters.push({x:px,y:py,t,col,l:70})}
@@ -96,6 +96,10 @@ function drawPlay(){bg();
  let hov=mouse.x>1096&&mouse.x<1246&&mouse.y>352&&mouse.y<416;
  x.fillStyle=hov?'#c0392b':'#8e2f23';rr(1096,352,150,64,16);x.fill();x.strokeStyle='#ffd27a';x.lineWidth=2.5;rr(1096,352,150,64,16);x.stroke();
  x.fillStyle='#fff';x.font='bold 21px Georgia';x.fillText('END TURN',1171,391);
+ // hero power button
+ let hpHov=mouse.x>1096&&mouse.x<1246&&mouse.y>432&&mouse.y<496;
+ x.fillStyle=heroPowerUsed||mana<2?'#4a4038':(hpHov?'#7d4fa6':'#5e3a7d');rr(1096,432,150,64,16);x.fill();x.strokeStyle='#d9b8ff';x.lineWidth=2.5;rr(1096,432,150,64,16);x.stroke();
+ x.fillStyle='#fff';x.font='bold 18px Georgia';x.fillText('✦ EMBER BOLT',1171,460);x.font='15px Georgia';x.fillText('2 mana · 1 damage',1171,482);
  // hand
  let L=layoutHand(P.hand.length);
  P.hand.forEach((c,i)=>card(c,L.start+i*L.gap,606,L.w,L.h,{lift:true,dim:c.cost>mana||P.board.length>=5}));
@@ -147,7 +151,8 @@ function enemyTurn(){msg='The Warden of Ash acts…';
    if(t){t.hp-=a.atk;a.hp-=t.atk;floater(640,470,'-'+a.atk,'#ff6b5e')}
    else{P.hp-=a.atk;floater(640,720,'-'+a.atk+' ♥','#ff6b5e')}
    cleanup();if(screen!='play')return}
- turn++;maxMana=Math.min(10,turn);mana=maxMana;draw(P);draw(E);
+ if(E.hp>0&&P.board.length&&turn>=2){let t=P.board.reduce((a,c)=>c.hp<a.hp?c:a);if(t.hp<=1){t.hp-=1;floater(640,470,'✦ -1','#d9b8ff');cleanup();if(screen!='play')return}}
+ turn++;heroPowerUsed=false;maxMana=Math.min(10,turn);mana=maxMana;draw(P);draw(E);
  P.board.forEach(c=>c.ready=true);E.board.forEach(c=>c.ready=true);
  msg='Turn '+turn+' — your move.';beep(440,.12);cleanup()}
 cv.addEventListener('mousemove',e=>{let r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*1280/r.width;mouse.y=(e.clientY-r.top)*800/r.height});
@@ -155,6 +160,11 @@ cv.addEventListener('click',()=>{let mx=mouse.x,my=mouse.y;
  if(screen=='title'){if(mx>520&&mx<760&&my>672&&my<736){newGame();beep(660,.15)}return}
  if(screen=='win'||screen=='loss'){if(mx>520&&mx<760&&my>600&&my<664)newGame();return}
  if(mx>1096&&mx<1246&&my>352&&my<416){sel=-1;enemyTurn();return}
+ if(mx>1096&&mx<1246&&my>432&&my<496){if(heroPowerUsed||mana<2){msg='Ember Bolt needs 2 mana, once per turn.';beep(160,.1,'square',.03)}else{mana-=2;heroPowerUsed=true;let g=E.board.filter(c=>c.guard);if(g.length){g[0].hp-=1;msg='Ember Bolt singes '+g[0].name+'.'}else{E.hp-=1;msg='Ember Bolt strikes the Warden!'}floater(640,200,'✦ -1','#d9b8ff');beep(880,.15,'triangle',.06);cleanup()}return}
+ // hero power button
+ let hpHov=mouse.x>1096&&mouse.x<1246&&mouse.y>432&&mouse.y<496;
+ x.fillStyle=heroPowerUsed||mana<2?'#4a4038':(hpHov?'#7d4fa6':'#5e3a7d');rr(1096,432,150,64,16);x.fill();x.strokeStyle='#d9b8ff';x.lineWidth=2.5;rr(1096,432,150,64,16);x.stroke();
+ x.fillStyle='#fff';x.font='bold 18px Georgia';x.fillText('✦ EMBER BOLT',1171,460);x.font='15px Georgia';x.fillText('2 mana · 1 damage',1171,482);
  // hand
  let L=layoutHand(P.hand.length);
  for(let i=P.hand.length-1;i>=0;i--){let px=L.start+i*L.gap;if(mx>px&&mx<px+L.w&&my>590&&my<800){playCard(i);return}}
