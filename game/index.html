@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Emberfall Duels — a lantern-lit card duel</title>
+<style>html,body{margin:0;background:#14100c;height:100%;display:grid;place-items:center}canvas{width:min(100vw,160vh);height:auto;box-shadow:0 20px 80px #000}</style></head>
+<body><canvas id="c" width="1280" height="800"></canvas><script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const W=1280,H=800;let mouse={x:0,y:0},screen='title',msg='',shake=0,particles=[],floaters=[],turn=1,mana=1,maxMana=1,sel=-1,anim=0;
+const SUITS=['♠','♥','♦','♣'];
+// name,cost,atk,hp,suit,kind,text,hue
+const POOL=[
+['Cinder Fox',1,2,1,1,'beast','Swift: strikes first',18],['Mossback Turtle',2,1,5,3,'beast','Guard',130],
+['Lantern Wisp',1,1,2,2,'spirit','Draw a card',45],['Ember Knight',3,3,4,0,'knight','Guard',28],
+['Frost Archer',2,3,2,0,'archer','Ping 1 on play',200],['Grave Lantern',2,2,3,2,'spirit','Heal hero 2',265],
+['Stone Golem',4,4,7,3,'golem','Guard',35],['Storm Raven',3,4,3,0,'beast','Swift',220],
+['Thorn Dryad',3,2,5,3,'spirit','Heal hero 3',145],['Ash Dragon',6,7,6,1,'dragon','Burn all foes 1',8],
+['River Serpent',4,5,4,2,'beast','',185],['Moon Priest',3,2,4,1,'priest','Draw a card',50],
+['Iron Boar',2,3,3,3,'beast','',25],['Void Moth',2,2,2,0,'spirit','Ping 2 on play',275],
+['Sun Paladin',5,5,6,1,'knight','Guard, heal 2',42],['Night Stalker',4,6,3,0,'rogue','Swift',250],
+['Ember Sprite',1,1,1,1,'spirit','Ping 1 on play',15],['Oak Elder',5,3,9,3,'golem','Guard',110],
+['Tide Caller',3,3,4,2,'priest','Heal hero 2',195],['Crimson Duelist',3,4,3,1,'rogue','',350]];
+let uid=1;
+function makeCard(i){const p=POOL[i%POOL.length];return{id:uid++,name:p[0],cost:p[1],atk:p[2],hp:p[3],maxhp:p[3],suit:p[4],kind:p[5],text:p[6],hue:p[7],ready:false,guard:/Guard/.test(p[6]),swift:/Swift/.test(p[6])}}
+function deck(){let d=[];for(let i=0;i<24;i++)d.push(makeCard((i*7+3)%POOL.length));for(let i=d.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+let P,E;
+function newGame(){P={hp:30,deck:deck(),hand:[],board:[],fatigue:0};E={hp:30,deck:deck(),hand:[],board:[],fatigue:0};for(let i=0;i<4;i++){draw(P);draw(E)}turn=1;mana=maxMana=1;sel=-1;screen='play';msg='Your turn — play cards, then click a ready creature to attack.';burst(640,400,'#ffb347',30)}
+function draw(s){if(!s.deck.length){s.fatigue++;s.hp-=s.fatigue;return}if(s.hand.length<8)s.hand.push(s.deck.pop())}
+function burst(px,py,col,n){for(let i=0;i<n;i++)particles.push({x:px,y:py,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5-1,l:40+Math.random()*30,col,r:1+Math.random()*3})}
+function floater(px,py,t,col){floaters.push({x:px,y:py,t,col,l:70})}
+let AC;function beep(f,d=.12,type='sine',g=.05){try{AC=AC||new(window.AudioContext||webkitAudioContext)();let o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function rr(a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r)}
+function bg(){let g=x.createRadialGradient(640,380,80,640,400,760);g.addColorStop(0,'#4a3421');g.addColorStop(.55,'#2b1d12');g.addColorStop(1,'#120c07');x.fillStyle=g;x.fillRect(0,0,W,H);
+ // planks
+ x.strokeStyle='rgba(0,0,0,.25)';for(let i=0;i<9;i++){x.beginPath();x.moveTo(0,i*100+((i*37)%23));x.lineTo(W,i*100+((i*53)%29));x.stroke()}
+ // felt
+ let f=x.createRadialGradient(640,400,50,640,400,520);f.addColorStop(0,'#31543c');f.addColorStop(1,'#17301f');x.fillStyle=f;rr(150,105,980,590,46);x.fill();x.strokeStyle='#c9a227';x.lineWidth=3;x.stroke();x.strokeStyle='rgba(255,220,150,.25)';rr(166,121,948,558,38);x.stroke();
+ // lanterns
+ for(const lx of[90,1190]){let lg=x.createRadialGradient(lx,120,5,lx,120,150);lg.addColorStop(0,'rgba(255,190,90,.85)');lg.addColorStop(1,'rgba(255,140,40,0)');x.fillStyle=lg;x.beginPath();x.arc(lx,120,150,0,7);x.fill();x.fillStyle='#2a1c0e';rr(lx-24,72,48,86,12);x.fill();x.fillStyle='#ffd27a';rr(lx-15,84,30,58,9);x.fill();x.fillStyle='#ff9d2e';x.beginPath();x.ellipse(lx,116+Math.sin(anim/7+lx)*2,7,15,0,0,7);x.fill()}
+ x.fillStyle='rgba(255,240,200,.5)';x.font='italic 17px Georgia';x.textAlign='center';x.fillText('— Emberfall Duels —',640,400)}
+function portrait(c,cx,cy,s){ // original canvas creature portrait
+ let g=x.createRadialGradient(cx,cy-10*s,5,cx,cy,60*s);g.addColorStop(0,`hsl(${c.hue} 65% 42%)`);g.addColorStop(1,`hsl(${c.hue} 70% 14%)`);x.fillStyle=g;x.beginPath();x.arc(cx,cy,52*s,0,7);x.fill();
+ x.strokeStyle=`hsl(${c.hue} 80% 70%)`;x.lineWidth=2;x.stroke();
+ x.fillStyle=`hsl(${c.hue} 45% 72%)`;
+ if(c.kind=='dragon'||c.kind=='beast'){ // ears/horns + muzzle
+   x.beginPath();x.moveTo(cx-34*s,cy-28*s);x.lineTo(cx-46*s,cy-58*s);x.lineTo(cx-14*s,cy-40*s);x.fill();
+   x.beginPath();x.moveTo(cx+34*s,cy-28*s);x.lineTo(cx+46*s,cy-58*s);x.lineTo(cx+14*s,cy-40*s);x.fill();
+   x.beginPath();x.ellipse(cx,cy+16*s,24*s,17*s,0,0,7);x.fill();}
+ else if(c.kind=='golem'){rr(cx-34*s,cy-38*s,68*s,76*s,14*s);x.fill();x.fillStyle=`hsl(${c.hue} 30% 45%)`;rr(cx-34*s,cy-38*s,68*s,20*s,10*s);x.fill()}
+ else if(c.kind=='spirit'){x.beginPath();x.moveTo(cx,cy-52*s);x.quadraticCurveTo(cx+42*s,cy-10*s,cx+30*s,cy+38*s);x.quadraticCurveTo(cx+12*s,cy+24*s,cx,cy+44*s);x.quadraticCurveTo(cx-12*s,cy+24*s,cx-30*s,cy+38*s);x.quadraticCurveTo(cx-42*s,cy-10*s,cx,cy-52*s);x.fill()}
+ else{ // knight/archer/priest/rogue hood+helm
+   x.beginPath();x.arc(cx,cy-4*s,36*s,Math.PI,0);x.quadraticCurveTo(cx+38*s,cy+34*s,cx,cy+40*s);x.quadraticCurveTo(cx-38*s,cy+34*s,cx-36*s,cy-4*s);x.fill();
+   x.fillStyle='#e8dcc0';x.beginPath();x.ellipse(cx,cy+8*s,22*s,26*s,0,0,7);x.fill()}
+ x.fillStyle='#1a1208';x.beginPath();x.arc(cx-13*s,cy-2*s,4.5*s,0,7);x.arc(cx+13*s,cy-2*s,4.5*s,0,7);x.fill();
+ x.fillStyle='#fff3c4';x.beginPath();x.arc(cx-14*s,cy-4*s,1.6*s,0,7);x.arc(cx+12*s,cy-4*s,1.6*s,0,7);x.fill();
+ x.strokeStyle='#1a1208';x.lineWidth=2.4*s;x.beginPath();x.arc(cx,cy+14*s,10*s,.15*Math.PI,.85*Math.PI);x.stroke();
+ if(c.kind=='archer'){x.strokeStyle='#d9b36a';x.lineWidth=3*s;x.beginPath();x.arc(cx+40*s,cy,30*s,-1.2,1.2);x.stroke()}
+ if(c.kind=='knight'||c.kind=='golem'){x.fillStyle='#c9a227';x.beginPath();x.moveTo(cx,cy-58*s);x.lineTo(cx+9*s,cy-38*s);x.lineTo(cx-9*s,cy-38*s);x.fill()}}
+function card(c,px,py,w,h,opts={}){let hov=mouse.x>px&&mouse.x<px+w&&mouse.y>py&&mouse.y<py+h;
+ if(opts.lift&&hov)py-=16;
+ x.save();if(opts.dim)x.globalAlpha=.55;
+ x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=14;x.shadowOffsetY=6;
+ let g=x.createLinearGradient(px,py,px,py+h);g.addColorStop(0,'#f3e5c3');g.addColorStop(1,'#d9c08d');x.fillStyle=g;rr(px,py,w,h,14);x.fill();x.shadowBlur=0;
+ x.strokeStyle=opts.sel?'#ffd94d':(opts.ready?'#7ee787':'#8a6d2f');x.lineWidth=opts.sel||opts.ready?4:2.5;rr(px,py,w,h,14);x.stroke();
+ // cost gem
+ x.fillStyle='#2456a6';x.beginPath();x.arc(px+20,py+20,16,0,7);x.fill();x.strokeStyle='#bcd6ff';x.stroke();
+ x.fillStyle='#fff';x.font='bold 19px Georgia';x.textAlign='center';x.fillText(c.cost,px+20,py+27);
+ x.fillStyle='#3a2a12';x.font=`bold ${Math.max(12,w*.092)}px Georgia`;x.fillText(c.name,px+w/2+6,py+25,w-58);
+ portrait(c,px+w/2,py+h*.42,w/150);
+ x.fillStyle=c.suit%2?'#b03030':'#2b2b3a';x.font=`${w*.16}px Georgia`;x.fillText(SUITS[c.suit],px+w-20,py+28);
+ x.fillStyle='rgba(58,42,18,.85)';x.font=`italic ${Math.max(11,w*.082)}px Georgia`;
+ if(c.text)x.fillText(c.text,px+w/2,py+h-40,w-14);
+ // atk / hp
+ x.fillStyle='#a63d1e';x.beginPath();x.arc(px+20,py+h-20,16,0,7);x.fill();x.fillStyle='#fff';x.font='bold 18px Georgia';x.fillText(c.atk,px+20,py+h-13);
+ x.fillStyle=c.hp<c.maxhp?'#c0392b':'#2e7d32';x.beginPath();x.arc(px+w-20,py+h-20,16,0,7);x.fill();x.fillStyle='#fff';x.fillText(c.hp,px+w-20,py+h-13);
+ if(c.guard&&!/Guard/.test(c.text)){x.fillStyle='#8a6d2f';x.font='bold 12px Georgia';x.fillText('🛡 GUARD',px+w/2,py+h-58)}
+ x.restore();return hov}
+function cardBack(px,py,w,h){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=12;x.fillStyle='#3d2440';rr(px,py,w,h,12);x.fill();x.shadowBlur=0;x.strokeStyle='#c9a227';x.lineWidth=2.5;rr(px,py,w,h,12);x.stroke();x.strokeStyle='rgba(255,210,122,.6)';rr(px+8,py+8,w-16,h-16,8);x.stroke();x.fillStyle='#ffd27a';x.font=`${w*.4}px Georgia`;x.textAlign='center';x.fillText('✦',px+w/2,py+h/2+16)}
+function hero(s,px,py,name,col){x.fillStyle='rgba(0,0,0,.45)';rr(px-86,py-34,172,68,16);x.fill();x.strokeStyle=col;x.lineWidth=2;rr(px-86,py-34,172,68,16);x.stroke();
+ x.fillStyle='#f3e5c3';x.font='bold 19px Georgia';x.textAlign='center';x.fillText(name,px,py-6);
+ x.fillStyle=s.hp<=10?'#ff6b5e':'#ff9d8a';x.font='bold 24px Georgia';x.fillText('♥ '+s.hp,px,py+24);
+ x.fillStyle='#d9c08d';x.font='15px Georgia';x.fillText('deck '+s.deck.length,px,py+52)}
+function layoutHand(n){let w=128,h=178,gap=Math.min(138,760/Math.max(n,1));let total=gap*(n-1)+w;return{start:640-total/2,gap,w,h}}
+function drawPlay(){bg();
+ hero(E,640,58,'Warden of Ash','#e07a5f');hero(P,111,640,'You','#7ee787');
+ // enemy hand backs
+ E.hand.forEach((c,i)=>cardBack(196+i*52,14,46,64));x.fillStyle='#d9c08d';x.font='15px Georgia';x.textAlign='center';x.fillText('Warden hand',250,96);
+ // boards
+ const bw=132,bh=172;
+ E.board.forEach((c,i)=>{let px=640-(E.board.length-1)*76+i*152-bw/2;card(c,px,150,bw,bh,{})});
+ P.board.forEach((c,i)=>{let px=640-(P.board.length-1)*76+i*152-bw/2;card(c,px,408,bw,bh,{ready:c.ready,sel:sel===i})});
+ if(!E.board.length){x.fillStyle='rgba(255,240,200,.35)';x.font='italic 18px Georgia';x.textAlign='center';x.fillText('— empty field —',640,245)}
+ if(!P.board.length){x.fillStyle='rgba(255,240,200,.35)';x.font='italic 18px Georgia';x.textAlign='center';x.fillText('play a creature from your hand',640,500)}
+ // mana + turn
+ x.fillStyle='rgba(0,0,0,.5)';rr(36,330,150,96,14);x.fill();x.strokeStyle='#c9a227';rr(36,330,150,96,14);x.stroke();
+ x.fillStyle='#bcd6ff';x.font='bold 21px Georgia';x.textAlign='center';x.fillText('Mana '+mana+'/'+maxMana,111,366);
+ for(let i=0;i<maxMana;i++){x.fillStyle=i<mana?'#4d8dff':'#33415e';x.beginPath();x.arc(62+i*17,398,7,0,7);x.fill()}
+ x.fillStyle='#f3e5c3';x.font='16px Georgia';x.fillText('Turn '+turn,111,352-34);
+ // end turn button
+ let hov=mouse.x>1096&&mouse.x<1246&&mouse.y>352&&mouse.y<416;
+ x.fillStyle=hov?'#c0392b':'#8e2f23';rr(1096,352,150,64,16);x.fill();x.strokeStyle='#ffd27a';x.lineWidth=2.5;rr(1096,352,150,64,16);x.stroke();
+ x.fillStyle='#fff';x.font='bold 21px Georgia';x.fillText('END TURN',1171,391);
+ // hand
+ let L=layoutHand(P.hand.length);
+ P.hand.forEach((c,i)=>card(c,L.start+i*L.gap,606,L.w,L.h,{lift:true,dim:c.cost>mana||P.board.length>=5}));
+ // message
+ x.fillStyle='rgba(0,0,0,.55)';rr(300,348,680,36,10);x.fill();x.fillStyle='#ffe9b8';x.font='17px Georgia';x.textAlign='center';x.fillText(msg,640,371);
+}
+function drawTitle(){bg();
+ x.textAlign='center';x.fillStyle='#ffd27a';x.font='bold 92px Georgia';x.shadowColor='#ff8c2e';x.shadowBlur=34;x.fillText('EMBERFALL',640,238);x.fillText('DUELS',640,338);x.shadowBlur=0;
+ x.fillStyle='#f3e5c3';x.font='italic 25px Georgia';x.fillText('A lantern-lit card duel against the Warden of Ash',640,398);
+ // fan of sample cards
+ [0,3,9,14,7].forEach((pi,i)=>{x.save();x.translate(640+(i-2)*128,545);x.rotate((i-2)*.09);card(makeCard(pi),-64,-92,128,184,{});x.restore()});
+ let hov=mouse.x>520&&mouse.x<760&&mouse.y>672&&mouse.y<736;
+ x.fillStyle=hov?'#c0392b':'#8e2f23';rr(520,672,240,64,16);x.fill();x.strokeStyle='#ffd27a';x.lineWidth=3;rr(520,672,240,64,16);x.stroke();
+ x.fillStyle='#fff';x.font='bold 27px Georgia';x.fillText('▶  DUEL',640,714);
+ x.fillStyle='rgba(255,240,200,.75)';x.font='17px Georgia';x.fillText('Play creatures with mana · click a ready (green) creature, then a target · Guard must be attacked first · reduce the Warden to 0 ♥',640,772)}
+function drawEnd(win){bg();x.textAlign='center';
+ x.font='110px Georgia';x.fillText(win?'🏮':'🌑',640,300);
+ x.fillStyle=win?'#ffd94d':'#e07a5f';x.font='bold 84px Georgia';x.shadowColor=win?'#ff8c2e':'#000';x.shadowBlur=26;x.fillText(win?'VICTORY':'DEFEAT',640,430);x.shadowBlur=0;
+ x.fillStyle='#f3e5c3';x.font='italic 26px Georgia';x.fillText(win?'The lanterns of Emberfall burn bright again.':'The ash takes another lantern…',640,486);
+ x.font='21px Georgia';x.fillText(`Turns: ${turn}    Your ♥ ${Math.max(P.hp,0)}    Warden ♥ ${Math.max(E.hp,0)}`,640,536);
+ let hov=mouse.x>520&&mouse.x<760&&mouse.y>600&&mouse.y<664;
+ x.fillStyle=hov?'#c0392b':'#8e2f23';rr(520,600,240,64,16);x.fill();x.strokeStyle='#ffd27a';x.lineWidth=3;rr(520,600,240,64,16);x.stroke();
+ x.fillStyle='#fff';x.font='bold 25px Georgia';x.fillText('↻  DUEL AGAIN',640,641)}
+function cleanup(){P.board=P.board.filter(c=>c.hp>0);E.board=E.board.filter(c=>c.hp>0);
+ if(E.hp<=0&&screen=='play'){screen='win';beep(660,.3);setTimeout(()=>beep(880,.4),160);burst(640,300,'#ffd94d',90)}
+ if(P.hp<=0&&screen=='play'){screen='loss';beep(180,.5,'sawtooth',.04)}}
+function onPlay(s,foe,c){if(/Draw/.test(c.text))draw(s);if(/Heal hero (\d)/.test(c.text))s.hp=Math.min(30,s.hp+ +c.text.match(/Heal hero (\d)/)[1]);
+ let ping=c.text.match(/Ping (\d)/);if(ping){if(foe.board.length){let t=foe.board[Math.floor(Math.random()*foe.board.length)];t.hp-=+ping[1];floater(640,240,'-'+ping[1],'#ffd94d')}else foe.hp-=+ping[1]}
+ if(/Burn all/.test(c.text))foe.board.forEach(t=>t.hp-=1)}
+function playCard(i){let c=P.hand[i];if(!c||c.cost>mana||P.board.length>=5){beep(160,.1,'square',.03);return}
+ mana-=c.cost;P.hand.splice(i,1);c.ready=c.swift;P.board.push(c);onPlay(P,E,c);msg=c.name+' enters the field'+(c.swift?' — swift, it can attack now!':' — it can attack next turn.');beep(520,.12);burst(640,490,'#ffd27a',16);cleanup()}
+function attack(i,target){ // target -1 hero else index
+ let a=P.board[i];if(!a||!a.ready)return;
+ let guards=E.board.map((c,j)=>c.guard?j:-1).filter(j=>j>=0);
+ if(guards.length&&!guards.includes(target)){msg='A Guard creature blocks the way — attack it first!';beep(160,.12,'square',.04);return}
+ a.ready=false;shake=6;
+ if(target<0){E.hp-=a.atk;floater(640,80,'-'+a.atk+' ♥','#ff6b5e');burst(640,64,'#ff6b5e',22);msg=a.name+' strikes the Warden for '+a.atk+'!'}
+ else{let d=E.board[target];d.hp-=a.atk;a.hp-=d.atk;floater(640,220,'-'+a.atk,'#ffd94d');burst(640,235,'#ffb347',20);msg=a.name+' trades blows with '+d.name+'.'}
+ beep(220,.15,'triangle',.07);sel=-1;cleanup()}
+function enemyTurn(){msg='The Warden of Ash acts…';
+ let em=Math.min(10,turn); // play affordable cards, best first
+ E.hand.sort((a,b)=>b.cost-a.cost);
+ for(let i=0;i<E.hand.length&&E.board.length<5;){let c=E.hand[i];if(c.cost<=em){em-=c.cost;E.hand.splice(i,1);c.ready=c.swift;E.board.push(c);onPlay(E,P,c)}else i++}
+ cleanup();if(screen!='play')return;
+ // attacks: guards first, else hero unless favorable trade
+ for(const a of[...E.board]){if(!a.ready||a.hp<=0)continue;a.ready=false;
+   let guards=P.board.filter(c=>c.guard);
+   let t=guards[0]||P.board.find(c=>c.atk>=4&&a.atk>=c.hp);
+   if(t){t.hp-=a.atk;a.hp-=t.atk;floater(640,470,'-'+a.atk,'#ff6b5e')}
+   else{P.hp-=a.atk;floater(640,720,'-'+a.atk+' ♥','#ff6b5e')}
+   cleanup();if(screen!='play')return}
+ turn++;maxMana=Math.min(10,turn);mana=maxMana;draw(P);draw(E);
+ P.board.forEach(c=>c.ready=true);E.board.forEach(c=>c.ready=true);
+ msg='Turn '+turn+' — your move.';beep(440,.12);cleanup()}
+cv.addEventListener('mousemove',e=>{let r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*1280/r.width;mouse.y=(e.clientY-r.top)*800/r.height});
+cv.addEventListener('click',()=>{let mx=mouse.x,my=mouse.y;
+ if(screen=='title'){if(mx>520&&mx<760&&my>672&&my<736){newGame();beep(660,.15)}return}
+ if(screen=='win'||screen=='loss'){if(mx>520&&mx<760&&my>600&&my<664)newGame();return}
+ if(mx>1096&&mx<1246&&my>352&&my<416){sel=-1;enemyTurn();return}
+ // hand
+ let L=layoutHand(P.hand.length);
+ for(let i=P.hand.length-1;i>=0;i--){let px=L.start+i*L.gap;if(mx>px&&mx<px+L.w&&my>590&&my<800){playCard(i);return}}
+ // own board select
+ const bw=132;
+ for(let i=0;i<P.board.length;i++){let px=640-(P.board.length-1)*76+i*152-bw/2;if(mx>px&&mx<px+bw&&my>408&&my<580){if(P.board[i].ready){sel=sel===i?-1:i;msg=P.board[i].name+' ready — click an enemy creature or the Warden.'}else msg=P.board[i].name+' cannot attack yet.';return}}
+ if(sel>=0){for(let i=0;i<E.board.length;i++){let px=640-(E.board.length-1)*76+i*152-bw/2;if(mx>px&&mx<px+bw&&my>150&&my<322){attack(sel,i);return}}
+  if(my<110&&mx>450&&mx<830){attack(sel,-1);return}}});
+addEventListener('keydown',e=>{if(e.key==' '||e.key=='Enter'){if(screen=='title'||screen=='win'||screen=='loss')newGame();else if(screen=='play'){sel=-1;enemyTurn()}}
+ if(screen=='play'&&e.key>='1'&&e.key<='8')playCard(+e.key-1)});
+// screenshot staging
+const shot=new URLSearchParams(location.hash.slice(1)).get('shot');
+if(shot){newGame();
+ if(shot=='title')screen='title';
+ else{P.board=[makeCard(3),makeCard(0),makeCard(13)];P.board.forEach(c=>c.ready=true);E.board=[makeCard(4),makeCard(1)];E.board[0].hp=1;P.hp=24;E.hp=19;turn=5;mana=3;maxMana=5;sel=0;msg='Ember Knight ready — click an enemy creature or the Warden.';
+  if(shot=='win'){screen='win'}if(shot=='loss'){P.hp=0;screen='loss'}}}
+function frame(){anim++;x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85;if(shake<.4)shake=0}
+ if(screen=='title')drawTitle();else if(screen=='play')drawPlay();else drawEnd(screen=='win');
+ particles=particles.filter(p=>p.l>0);for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.l--;x.globalAlpha=Math.min(1,p.l/30);x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()}x.globalAlpha=1;
+ floaters=floaters.filter(f=>f.l>0);for(const f of floaters){f.y-=.8;f.l--;x.globalAlpha=Math.min(1,f.l/35);x.fillStyle=f.col;x.font='bold 30px Georgia';x.textAlign='center';x.fillText(f.t,f.x,f.y)}x.globalAlpha=1;
+ x.restore();requestAnimationFrame(frame)}frame();
+</script></body></html>
